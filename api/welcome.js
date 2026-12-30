@@ -24,6 +24,8 @@
 // automation is not configured yet. No double-send: the automation starts
 // with Email 2.
 
+const { unsubscribeUrl, unsubscribeHeaders } = require("./_unsubscribe");
+
 const SITE = "https://hiddenlawsofmoney.com";
 const BOOK = "https://payhip.com/b/DzR2a";
 const RESEND = "https://api.resend.com";
@@ -53,10 +55,20 @@ async function saveContact(email, name) {
   let res = await resend("/contacts", { ...base, properties: { welcome_started: started, welcome_source: SITE } });
   if (!res.ok && res.status !== 409) res = await resend("/contacts", base);
   if (!res.ok && res.status !== 409) console.error("welcome contact save failed", res.status, JSON.stringify(res.data));
-  return res.ok || res.status === 409;
+  const saved = res.ok || res.status === 409;
+  if (saved) {
+    // A new signup is fresh consent: lift any earlier unsubscribe.
+    const upd = await fetch(`${RESEND}/contacts/${encodeURIComponent(email)}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ unsubscribed: false }),
+    });
+    if (!upd.ok) console.error("resubscribe failed", upd.status);
+  }
+  return saved;
 }
 
-function email1Html(name) {
+function email1Html(name, unsub) {
   const hi = name ? `Hi ${esc(name)},` : null;
   const paras = [
     "There\u2019s a game being played with your life as one of the pieces.",
@@ -83,12 +95,12 @@ ${body}
 <tr><td style="padding:16px 32px 28px;color:#6f6a5f;font-size:12px;line-height:1.6">
 Eric Coste &middot; Emerson Business Support Systems LLC &middot; 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110<br>
 You received this because you signed up for the 5-day Hidden Laws email series at hiddenlawsofmoney.com.<br>
-<a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#C9A84C">Unsubscribe</a>
+<a href="${unsub}" style="color:#C9A84C">Unsubscribe</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-function email1Text(name) {
+function email1Text(name, unsub) {
   return [
     name ? `Hi ${name},` : null,
     "",
@@ -107,6 +119,7 @@ function email1Text(name) {
     "Eric Coste",
     "Author, The Hidden Laws of Money",
     "Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110",
+    "Unsubscribe: " + unsub,
   ].filter((l) => l !== null).join("\n");
 }
 
@@ -152,6 +165,7 @@ module.exports = async (req, res) => {
   const name = String(b.name || "").trim().replace(/[\r\n<>]/g, "").slice(0, 60);
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Enter a valid email address." });
 
+  const unsub = unsubscribeUrl(email);
   const [, sent] = await Promise.all([
     saveContact(email, name),
     resend("/emails", {
@@ -159,8 +173,9 @@ module.exports = async (req, res) => {
       to: [email],
       ...(process.env.WELCOME_REPLY_TO ? { reply_to: process.env.WELCOME_REPLY_TO } : {}),
       subject: "The game you\u2019re already playing",
-      html: email1Html(name),
-      text: email1Text(name),
+      headers: unsubscribeHeaders(unsub),
+      html: email1Html(name, unsub),
+      text: email1Text(name, unsub),
       tags: [{ name: "type", value: "welcome_sequence" }, { name: "step", value: "1" }],
     }),
   ]);

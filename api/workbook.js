@@ -9,6 +9,8 @@
 //   WELCOME_REPLY_TO     optional
 //   WORKBOOK_SEGMENT_ID  optional  printed by the setup script
 
+const { unsubscribeUrl, unsubscribeHeaders } = require("./_unsubscribe");
+
 const SITE = "https://hiddenlawsofmoney.com";
 const WORKBOOK = "https://payhip.com/b/XCxe1";
 const RESEND = "https://api.resend.com";
@@ -33,10 +35,20 @@ async function saveContact(email, name) {
   if (process.env.WORKBOOK_SEGMENT_ID) base.segments = [{ id: process.env.WORKBOOK_SEGMENT_ID }];
   const res = await resend("/contacts", base);
   if (!res.ok && res.status !== 409) console.error("workbook contact save failed", res.status, JSON.stringify(res.data));
-  return res.ok || res.status === 409;
+  const saved = res.ok || res.status === 409;
+  if (saved) {
+    // A new signup is fresh consent: lift any earlier unsubscribe.
+    const upd = await fetch(`${RESEND}/contacts/${encodeURIComponent(email)}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ unsubscribed: false }),
+    });
+    if (!upd.ok) console.error("resubscribe failed", upd.status);
+  }
+  return saved;
 }
 
-function emailHtml(name) {
+function emailHtml(name, unsub) {
   const hi = name ? `Hi ${esc(name)},` : "Hi,";
   return `<!doctype html><html><body style="margin:0;background:#0b0a08;padding:24px 12px;font-family:Georgia,'Times New Roman',serif">
 <div style="max-width:560px;margin:0 auto;background:#16130e;border:1px solid #40372a;padding:32px;color:#e9e0c9;font-size:16px;line-height:1.7">
@@ -45,13 +57,13 @@ function emailHtml(name) {
 <p style="margin:22px 0;text-align:center"><a href="${WORKBOOK}" style="display:inline-block;background:#c9a15a;color:#0b0a08;text-decoration:none;padding:14px 28px;font-weight:bold">Download the workbook</a></p>
 <p style="margin:0 0 14px">Start with one thing today: write down what your next paycheck has to cover, before it arrives.</p>
 <p style="margin:0 0 14px">Eric Coste</p>
-<p style="margin:22px 0 0;color:#948c78;font-size:12px">You received this because you asked for the workbook at hiddenlawsofmoney.com. Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110. Reply with "stop" to hear nothing more.</p>
+<p style="margin:22px 0 0;color:#948c78;font-size:12px">You received this because you asked for the workbook at hiddenlawsofmoney.com. Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110. <a href="${unsub}" style="color:#c9a15a">Unsubscribe</a></p>
 </div></body></html>`;
 }
 
-function emailText(name) {
+function emailText(name, unsub) {
   return [name ? `Hi ${name},` : "Hi,", "", "Here is your companion workbook for The Hidden Laws of Money:", WORKBOOK, "",
-    "Start with one thing today: write down what your next paycheck has to cover, before it arrives.", "", "Eric Coste", "Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110"].join("\n");
+    "Start with one thing today: write down what your next paycheck has to cover, before it arrives.", "", "Eric Coste", "Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110", "Unsubscribe: " + unsub].join("\n");
 }
 
 module.exports = async (req, res) => {
@@ -76,6 +88,7 @@ module.exports = async (req, res) => {
   const name = String(b.name || "").trim().replace(/[\r\n<>]/g, "").slice(0, 60);
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Enter a valid email address." });
 
+  const unsub = unsubscribeUrl(email);
   const [, sent] = await Promise.all([
     saveContact(email, name),
     resend("/emails", {
@@ -83,8 +96,9 @@ module.exports = async (req, res) => {
       to: [email],
       ...(process.env.WELCOME_REPLY_TO ? { reply_to: process.env.WELCOME_REPLY_TO } : {}),
       subject: "Your free companion workbook",
-      html: emailHtml(name),
-      text: emailText(name),
+      headers: unsubscribeHeaders(unsub),
+      html: emailHtml(name, unsub),
+      text: emailText(name, unsub),
       tags: [{ name: "type", value: "workbook" }],
     }),
   ]);
