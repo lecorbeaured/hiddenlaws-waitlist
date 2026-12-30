@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ONCE. Creates the segment, three follow-up templates and the Automation in Resend.
+# Safe to rerun: reuses anything already created. Creates the segment, three follow-up templates and the Automation in Resend.
 #   RESEND_API_KEY=re_xxx MAILING_ADDRESS="your postal address" bash scripts/setup-workbook-emails.sh
 set -euo pipefail
 : "${RESEND_API_KEY:?set RESEND_API_KEY}"
@@ -8,12 +8,22 @@ export MAILING_ADDRESS
 FROM="Eric Coste <guides@hiddenlawsofmoney.com>"
 BOOK="https://payhip.com/b/DzR2a"
 
-post() { # path json
+api() { # method path [json] ; prints the body, or says what failed and returns 1
   sleep 1
-  curl -sS --fail-with-body -X POST "https://api.resend.com$1" \
-    -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d "$2"
+  local out code body
+  out=$(curl -sS -w $'\n%{http_code}' -X "$1" "https://api.resend.com$2" \
+    -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" ${3:+-d "$3"}) || return 1
+  code=${out##*$'\n'}; body=${out%$'\n'*}
+  if [ "$code" -ge 300 ]; then echo "FAILED: $1 $2 (HTTP $code): $body" >&2; return 1; fi
+  printf '%s' "$body"
 }
+post() { api POST "$1" "$2"; }
 id_of() { node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).id'; }
+find_id() { # list-path name ; prints the id of an existing item, or nothing
+  local list
+  list=$(api GET "$1?limit=100") || return 1
+  printf '%s' "$list" | NAME="$2" node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")).data||[];const m=d.find(x=>x.name===process.env.NAME);if(m)console.log(m.id)'
+}
 
 template() { # name subject body-html
   local json id
@@ -21,8 +31,9 @@ template() { # name subject body-html
     const e=process.env;
     const html=`<!doctype html><html><body style="margin:0;background:#0b0a08;padding:24px 12px;font-family:Georgia,serif"><div style="max-width:560px;margin:0 auto;background:#16130e;border:1px solid #40372a;padding:32px;color:#e9e0c9;font-size:16px;line-height:1.7">${e.BODY}<p>Eric Coste</p><p style="color:#948c78;font-size:12px">Emerson Business Support Systems LLC, ${e.MAILING_ADDRESS}<br><a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#c9a15a">Unsubscribe</a></p></div></body></html>`;
     console.log(JSON.stringify({name:e.NAME,subject:e.SUBJECT,from:e.FROM,html}))')
-  id=$(post /templates "$json" | id_of)
-  post "/templates/$id/publish" '{}' >/dev/null
+  id=$(find_id /templates "$1") || return 1
+  if [ -z "$id" ]; then id=$(post /templates "$json" | id_of) || return 1; fi
+  post "/templates/$id/publish" '{}' >/dev/null || echo "(publish skipped for $1)" >&2
   echo "$id"
 }
 
@@ -35,10 +46,12 @@ T2=$(template "hlom-workbook-3" "Reactive or proactive?" \
 T3=$(template "hlom-workbook-4" "Your next payday is coming either way" \
 "<p>A week ago you asked for the workbook. The next paycheck will arrive whether or not there is a plan waiting for it.</p><p>If you want the full picture, The Hidden Laws of Money is available as an instant digital download.</p>$button<p>Either way, keep using the workbook. It is yours.</p>")
 
-SEGMENT=$(post /segments '{"name":"HLOM Workbook"}' | id_of)
+SEGMENT=$(find_id /segments "HLOM Workbook")
+[ -n "$SEGMENT" ] || SEGMENT=$(post /segments '{"name":"HLOM Workbook"}' | id_of)
 post /events '{"name":"hlom.workbook_signup"}' >/dev/null || echo "(event already defined, continuing)"
 
-post /automations "$(cat <<JSON
+EXISTING=$(find_id /automations "HLOM Workbook Follow-up")
+[ -n "$EXISTING" ] || post /automations "$(cat <<JSON
 {"name":"HLOM Workbook Follow-up","status":"enabled",
  "steps":[
   {"key":"start","type":"trigger","config":{"event_name":"hlom.workbook_signup"}},
