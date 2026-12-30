@@ -52,6 +52,7 @@ button,.btn{font:600 1.05rem Cinzel,serif;padding:14px;background:#c9a15a;color:
 <span class="hp" aria-hidden="true"><label for="company">Company</label><input id="company" tabindex="-1" autocomplete="off"></span>
 <button id="b" type="submit">Email Me the Free Workbook</button>
 <p id="msg" role="status" aria-live="polite"></p>
+<a class="btn" id="buy" style="display:none" href="https://payhip.com/b/DzR2a" target="_blank" rel="noopener">Get the book, $26</a>
 <p class="small">You get the workbook now, then a few follow-up emails, including an offer for the book. Unsubscribe anytime. <a href="/privacy.html">Privacy Policy</a></p>
 </form>
 <img src="/workbook-cover.jpg" width="800" height="1200" alt="Cover of The Hidden Laws of Money Companion Workbook: a leather journal and brass key">
@@ -75,7 +76,7 @@ f.addEventListener('submit',function(e){e.preventDefault();
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))){m.textContent='Enter a valid email address.';return}
 b.disabled=true;m.textContent='Sending\u2026';
 fetch('/api/workbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:v('email'),name:v('name'),company:v('company'),t:Date.now()-o})})
-.then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error);if(window.fbq)fbq('track','Lead');f.reset();m.textContent='Check your inbox (and spam). Your workbook is on the way.'})})
+.then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error);if(window.fbq)fbq('track','Lead');f.reset();document.getElementById('buy').style.display='block';m.textContent='Check your inbox (and spam). Your workbook is on the way.'})})
 .catch(function(e){m.textContent=e.message||'Something went wrong. Please try again.'})
 .then(function(){b.disabled=false})})})();
 </script>
