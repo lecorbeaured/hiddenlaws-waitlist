@@ -1,10 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [
+  "rewrites": [
     {
       "source": "/workbook",
-      "destination": "https://payhip.com/b/XCxe1",
-      "statusCode": 308
+      "destination": "/workbook.html"
     }
   ]
 }
