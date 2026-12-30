@@ -116,7 +116,7 @@ async function fireSignupEvent(email, name) {
   // Resend dashboard under Automations when creating it.
   // Shape mirrors the Resend SDK: resend.events.send({ event, email, payload }).
   try {
-    const res = await resend("/events", {
+    const res = await resend("/events/send", {
       event: EVENT_NAME,
       email,
       payload: { name: name || "", source: SITE },
@@ -169,8 +169,8 @@ module.exports = async (req, res) => {
     return res.status(502).json({ error: "We could not send your first email just now. Please try again in a minute." });
   }
 
-  // Fire-and-forget: do not block the response on the automation event.
-  fireSignupEvent(email, name);
+  // Await it: a serverless function can be frozen as soon as it responds.
+  await fireSignupEvent(email, name);
 
   return res.status(200).json({ ok: true });
 };
