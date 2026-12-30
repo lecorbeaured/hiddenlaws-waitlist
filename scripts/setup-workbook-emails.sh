@@ -47,7 +47,10 @@ T3=$(template "hlom-workbook-4" "Your next payday is coming either way" \
 "<p>A week ago you asked for the workbook. The next paycheck will arrive whether or not there is a plan waiting for it.</p><p>If you want the full picture, The Hidden Laws of Money is available as an instant digital download.</p>$button<p>Either way, keep using the workbook. It is yours.</p>")
 
 SEGMENT=$(find_id /segments "HLOM Workbook")
-[ -n "$SEGMENT" ] || SEGMENT=$(post /segments '{"name":"HLOM Workbook"}' | id_of)
+# The segment is only a label for sorting contacts. Plans cap how many you can have, so carry on without it.
+if [ -z "$SEGMENT" ]; then
+  if CREATED=$(post /segments '{"name":"HLOM Workbook"}'); then SEGMENT=$(printf '%s' "$CREATED" | id_of); else echo "(continuing without a segment)"; fi
+fi
 post /events '{"name":"hlom.workbook_signup"}' >/dev/null || echo "(event already defined, continuing)"
 
 EXISTING=$(find_id /automations "HLOM Workbook Follow-up")
@@ -67,4 +70,5 @@ EXISTING=$(find_id /automations "HLOM Workbook Follow-up")
 JSON
 )" >/dev/null
 
-echo "Done. Add this to Vercel (hiddenlaws-waitlist): WORKBOOK_SEGMENT_ID=$SEGMENT"
+if [ -n "$SEGMENT" ]; then echo "Done. Add this to Vercel (hiddenlaws-waitlist): WORKBOOK_SEGMENT_ID=$SEGMENT"
+else echo "Done. No segment, so nothing to add to Vercel."; fi
