@@ -45,13 +45,13 @@ function emailHtml(name) {
 <p style="margin:22px 0;text-align:center"><a href="${WORKBOOK}" style="display:inline-block;background:#c9a15a;color:#0b0a08;text-decoration:none;padding:14px 28px;font-weight:bold">Download the workbook</a></p>
 <p style="margin:0 0 14px">Start with one thing today: write down what your next paycheck has to cover, before it arrives.</p>
 <p style="margin:0 0 14px">Eric Coste</p>
-<p style="margin:22px 0 0;color:#948c78;font-size:12px">You received this because you asked for the workbook at hiddenlawsofmoney.com. Emerson Business Support Systems LLC, Las Vegas, NV. Reply with "stop" to hear nothing more.</p>
+<p style="margin:22px 0 0;color:#948c78;font-size:12px">You received this because you asked for the workbook at hiddenlawsofmoney.com. Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110. Reply with "stop" to hear nothing more.</p>
 </div></body></html>`;
 }
 
 function emailText(name) {
   return [name ? `Hi ${name},` : "Hi,", "", "Here is your companion workbook for The Hidden Laws of Money:", WORKBOOK, "",
-    "Start with one thing today: write down what your next paycheck has to cover, before it arrives.", "", "Eric Coste"].join("\n");
+    "Start with one thing today: write down what your next paycheck has to cover, before it arrives.", "", "Eric Coste", "Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110"].join("\n");
 }
 
 module.exports = async (req, res) => {

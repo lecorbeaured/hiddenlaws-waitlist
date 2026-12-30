@@ -81,7 +81,7 @@ ${body}
 <p style="margin:18px 0 14px">Eric Coste<br><span style="color:#A69F8E;font-size:14px">Author, The Hidden Laws of Money</span></p>
 </td></tr>
 <tr><td style="padding:16px 32px 28px;color:#6f6a5f;font-size:12px;line-height:1.6">
-Eric Coste &middot; Emerson Business Support Systems LLC &middot; Las Vegas, NV<br>
+Eric Coste &middot; Emerson Business Support Systems LLC &middot; 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110<br>
 You received this because you signed up for the 5-day Hidden Laws email series at hiddenlawsofmoney.com.<br>
 <a href="{{{RESEND_UNSUBSCRIBE_URL}}}" style="color:#C9A84C">Unsubscribe</a>
 </td></tr>
@@ -106,6 +106,7 @@ function email1Text(name) {
     "",
     "Eric Coste",
     "Author, The Hidden Laws of Money",
+    "Emerson Business Support Systems LLC, 1209 Mountain Rd Pl NE Num 4595, Albuquerque, NM 87110",
   ].filter((l) => l !== null).join("\n");
 }
 
